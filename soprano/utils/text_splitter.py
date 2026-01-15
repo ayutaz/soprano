@@ -42,6 +42,8 @@ def split_and_recombine_text(text, desired_length=1, max_length=300):
         current = ""
         split_pos = []
 
+    sentence_enders = '!?\n。！？'
+    extra_enders = '!?.。！？'
     while pos < end_pos:
         c = seek(1)
         # do we need to force a split?
@@ -56,9 +58,9 @@ def split_and_recombine_text(text, desired_length=1, max_length=300):
                     c = seek(-1)
             commit()
         # check for sentence boundaries
-        elif not in_quote and (c in '!?\n' or (c == '.' and peek(1) in '\n ')):
+        elif not in_quote and (c in sentence_enders or (c == '.' and peek(1) in '\n ')):
             # seek forward if we have consecutive boundary markers but still within the max length
-            while pos < len(text) - 1 and len(current) < max_length and peek(1) in '!?.':
+            while pos < len(text) - 1 and len(current) < max_length and peek(1) in extra_enders:
                 c = seek(1)
             split_pos.append(pos)
             if len(current) >= desired_length:

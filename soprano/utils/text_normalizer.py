@@ -301,17 +301,27 @@ def lowercase(text):
 def convert_to_ascii(text):
     return unidecode(text)
 
-def normalize_newlines(text):
+def normalize_newlines(text, use_japanese_period=False):
     text = text.split('\n')
+    sentence_endings = '.!?' + ('。！？' if use_japanese_period else '')
     for i in range(len(text)):
         text[i] = text[i].strip()
         if not text[i]: continue
-        if text[i][-1] not in '.!?':
-            text[i] = f"{text[i]}."
+        if text[i][-1] not in sentence_endings:
+            text[i] = f"{text[i]}{'。' if use_japanese_period else '.'}"
     return ' '.join(text)
 
-def remove_unknown_characters(text):
-    text = re.sub(r"[^A-Za-z !\$%&'\*\+,-./0123456789<>\?_]", "", text)
+_JA_CHAR_RANGES = "\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3400-\u4DBF\u3000-\u303F\u30FC\uFF01-\uFF5E\uFF65-\uFF9F"
+_JA_RE = re.compile(f"[{_JA_CHAR_RANGES}]")
+
+def contains_japanese(text):
+    return bool(_JA_RE.search(text))
+
+def remove_unknown_characters(text, preserve_japanese=False):
+    if preserve_japanese:
+        text = re.sub(rf"[^A-Za-z{_JA_CHAR_RANGES} !\$%&'\*\+,-./0123456789<>\?_]", "", text)
+    else:
+        text = re.sub(r"[^A-Za-z !\$%&'\*\+,-./0123456789<>\?_]", "", text)
     text = re.sub(r"[<>/_+]", "", text)
     return text
 
@@ -329,16 +339,19 @@ def dedup_punctuation(text):
     text = re.sub(r"\[ELLIPSIS\]", "...", text)
     return text
 
-def clean_text(text):
+def clean_text(text, preserve_japanese="auto"):
     text = expand_preunicode_special_characters(text)
-    text = convert_to_ascii(text)
-    text = normalize_newlines(text)
+    if preserve_japanese == "auto":
+        preserve_japanese = contains_japanese(text)
+    if not preserve_japanese:
+        text = convert_to_ascii(text)
+    text = normalize_newlines(text, use_japanese_period=preserve_japanese)
     text = normalize_numbers(text)
     text = normalize_special(text)
     text = expand_abbreviations(text)
     text = expand_special_characters(text)
     text = lowercase(text)
-    text = remove_unknown_characters(text)
+    text = remove_unknown_characters(text, preserve_japanese=preserve_japanese)
     text = collapse_whitespace(text)
     text = dedup_punctuation(text)
     return text
